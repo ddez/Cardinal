@@ -1,0 +1,22 @@
+services:
+  cardinal:
+    build: .
+    profiles: ["tools"]          # ne démarre pas avec "up", seulement à la demande
+    environment:
+      CARDINAL_DB: /data/cardinal.db
+    volumes:
+      - ${VCF_DIR:-./vcf}:/vcf:ro            # dossier des fichiers VCF, en lecture seule | UTILISATION : `VCF_DIR=../test docker compose run --rm cardinal import /vcf`
+      - cardinal_data:/data
+
+  nocodb:
+    image: nocodb/nocodb:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - nocodb_meta:/usr/app/data    # métadonnées propres à NocoDB
+      - cardinal_data:/data          # la base Cardinal, même volume
+    restart: unless-stopped
+
+volumes:
+  cardinal_data:
+  nocodb_meta:
