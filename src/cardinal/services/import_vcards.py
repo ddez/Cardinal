@@ -16,8 +16,11 @@ class ImportReport:
     erreurs: list[str] = field(default_factory=list)
 
 
-def import_vcards(source: Path, repo: ContactRepository) -> ImportReport:
-    """Un fichier = une transaction : jamais de fichier à moitié importé."""
+def import_vcards(source: Path, repo: ContactRepository, *, force: bool = False) -> ImportReport:
+    """Un fichier = une transaction : jamais de fichier à moitié importé.
+
+    force=True relit aussi les fichiers déjà vus (sans créer de doublons).
+    """
     report = ImportReport()
 
     for path in iter_vcf_files(source):
@@ -28,7 +31,7 @@ def import_vcards(source: Path, repo: ContactRepository) -> ImportReport:
             report.erreurs.append(f"{label} : {exc}")
             continue
 
-        if repo.has_source(result.file_hash):
+        if not force and repo.has_source(result.file_hash):
             report.fichiers_ignores += 1
             continue
 

@@ -1,14 +1,13 @@
-"""Lecture de fichiers vCard (3.0) vers des Contact."""
+"""Lecture de fichiers vCard vers des Contact."""
 
 import hashlib
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import vobject
-
 from cardinal.domain.models import Contact
 from cardinal.domain.normalize import normalize_email, normalize_phone, unique
+from cardinal.infra.vcard.parser import Property, parse_properties
 
 VCF_SUFFIXES = {".vcf", ".vcard"}
 
@@ -79,41 +78,34 @@ def split_cards(text: str) -> tuple[list[str], list[str]]:
 
 def parse_card(raw: str, source: str = "") -> Contact:
     """Un bloc vCard -> Contact (emails et téléphones normalisés)."""
-    card = vobject.readOne(raw)
+    props = parse_properties(raw)
 
-    name = next(iter(_values(card, "n")), None)
-    nom = _text(getattr(name, "family", ""))
-    prenom = " ".join(
-        p for p in (_text(getattr(name, "given", "")), _text(getattr(name, "additional", ""))) if p
-    )
+    def first(name: str) -> Property | None:
+        return next((p for p in props if p.name == name), None)
 
-    emails = unique(e for v in _values(card, "email") if (e := normalize_email(_text(v))))
-    tels = unique(t for v in _values(card, "tel") if (t := normalize_phone(_text(v))))
+    def texts(name: str) -> list[str]:
+        return [t for p in props if p.name == name if (t := p.text().strip())]
+
+    n = first("N")
+    parts = [c.strip() for c in (n.components() if n else [])] + [""] * 5
+    nom = parts[0]
+    prenom = " ".join(p for p in (parts[1], parts[2]) if p)  # prénom + deuxième prénom/particule
+
+    fn = first("FN")
+    org = first("ORG")
 
     return Contact(
         nom=nom,
         prenom=prenom,
-        fn=_text(next(iter(_values(card, "fn")), "")),
-        org=_text(next(iter(_values(card, "org")), "")),
-        emails=emails,
-        tels=tels,
-        note="\n".join(n for v in _values(card, "note") if (n := _text(v))),
+        fn=fn.text().strip() if fn else "",
+        org=" ".join(c.strip() for c in org.components() if c.strip()) if org else "",
+        emails=unique(e for t in texts("EMAIL") if (e := normalize_email(t))),
+        tels=unique(t for v in texts("TEL") if (t := normalize_phone(v))),
+        note="\n".join(texts("NOTE")),
         raw_vcard=raw,
         raw_hash=hashlib.sha256(raw.strip().encode("utf-8")).hexdigest(),
         source_files=(source,) if source else (),
     )
-
-
-def _values(card, name: str) -> list:
-    """Valeurs de toutes les lignes d'une propriété (les préfixes itemN. sont ignorés)."""
-    return [line.value for line in card.contents.get(name, [])]
-
-
-def _text(value) -> str:
-    """Valeur vobject (str ou liste de str) -> texte nettoyé."""
-    if isinstance(value, (list, tuple)):
-        return " ".join(t for v in value if (t := _text(v)))
-    return str(value or "").strip()
 
 
 def _decode(data: bytes) -> str:

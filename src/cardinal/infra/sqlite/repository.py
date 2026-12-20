@@ -43,10 +43,14 @@ class SqliteContactRepository:
         return row is not None
 
     def add_source(self, fichier: str, file_hash: str) -> int:
-        cur = self._conn.execute(
-            "INSERT INTO sources (fichier, file_hash) VALUES (?, ?)", (fichier, file_hash)
+        self._conn.execute(
+            "INSERT OR IGNORE INTO sources (fichier, file_hash) VALUES (?, ?)",
+            (fichier, file_hash),
         )
-        return cur.lastrowid
+        row = self._conn.execute(
+            "SELECT id FROM sources WHERE file_hash = ?", (file_hash,)
+        ).fetchone()
+        return row["id"]
 
     def add_contact(self, contact: Contact, source_id: int) -> tuple[int, bool]:
         cur = self._conn.execute(_INSERT, _to_params(contact))

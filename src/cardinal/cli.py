@@ -33,6 +33,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_import = sub.add_parser("import", help="importer un dossier ou un fichier .vcf")
     p_import.add_argument("source", type=Path)
+    p_import.add_argument(
+        "--force", action="store_true",
+        help="relit aussi les fichiers déjà importés (sans créer de doublons)",
+    )
     p_import.set_defaults(func=_cmd_import)
 
     p_detect = sub.add_parser("detect", help="détecter les doublons (remplit la table doublons)")
@@ -64,7 +68,7 @@ def _cmd_import(args: argparse.Namespace) -> int:
         print(f"Source introuvable : {args.source}", file=sys.stderr)
         return 1
     with _open_repository(args.db) as repo:
-        report = import_vcards(args.source, repo)
+        report = import_vcards(args.source, repo, force=args.force)
     _print_import(report)
     return 0
 

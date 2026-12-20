@@ -79,3 +79,11 @@ def test_cli_source_introuvable(tmp_path, capsys):
     code = main(["--db", str(tmp_path / "x.db"), "import", str(tmp_path / "nope")])
     assert code == 1
     assert "introuvable" in capsys.readouterr().err
+
+def test_force_reimporte_sans_creer_de_doublons(tmp_path, repo):
+    write(tmp_path, "a.vcf", card("Alice", "a@x.fr"))
+    import_vcards(tmp_path, repo)
+    report = import_vcards(tmp_path, repo, force=True)
+    assert (report.fichiers_lus, report.fichiers_ignores) == (1, 0)
+    assert (report.contacts_crees, report.contacts_connus) == (0, 1)
+    assert repo.count() == 1

@@ -81,3 +81,6 @@ def test_separateurs_saisis_a_la_main_sont_toleres(repo, conn):
     cid, _ = repo.add_contact(make(), repo.add_source("a.vcf", "fh1"))
     conn.execute("UPDATE contacts SET emails = ? WHERE id = ?", ("a@x.fr|  b@y.fr ", cid))
     assert repo.get(cid).emails == ("a@x.fr", "b@y.fr")
+    
+def test_add_source_est_idempotent(repo):
+    assert repo.add_source("a.vcf", "fh1") == repo.add_source("a.vcf", "fh1")
